@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Lifestyle vs India's Carbon Budget</title>
+<!--
+  ============================================================================
+  MY LIFESTYLE vs INDIA'S CARBON BUDGET
+  A single-file, offline, educational carbon-lifestyle explorer for urban India.
+  Pure HTML + CSS + vanilla JS. No frameworks, no external requests, no storage.
+
+  HONESTY NOTE: Every number here is an order-of-magnitude educational estimate.
+  All emission factors live in the CHOICES array below, each with a source
+  comment. See the companion document "04_References_and_Assumptions.md".
+  This is a teaching model, not a measurement instrument or a prediction.
+  ============================================================================
+-->
+<style>
+  /* ------------------------------------------------------------------
+     DESIGN TOKENS — "Indian Railways enamel" palette.
+     Light: cool paper + deep indigo ink + marigold accent.
+     Dark : midnight indigo + the same marigold (it glows nicely).
+  ------------------------------------------------------------------ */
+  :root{
+    --paper:#F5F6F2; --panel:#FFFFFF; --panel2:#EEF0EA;
+    --ink:#1C2430; --muted:#5C6975; --line:#DDE1D9;
+    --indigo:#26327A; --marigold:#E89B1C; --leaf:#2E7D4F;
+    --verm:#C94F3D; --sky:#4C7FB8;
+    --shadow:0 1px 2px rgba(28,36,48,.06),0 8px 24px rgba(28,36,48,.07);
+    --r:14px;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  }
+  [data-theme="dark"]{
+    --paper:#12151F; --panel:#1B1F2E; --panel2:#232840;
+    --ink:#E9EBF3; --muted:#9AA3B5; --line:#2C3350;
+    --indigo:#8D9BE8; --sky:#7FA6D9; --leaf:#5CB884; --verm:#E07B6A;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto} *{transition:none!important;animation:none!important}}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);line-height:1.5;
+       -webkit-font-smoothing:antialiased;transition:background .3s,color .3s}
+  button{font:inherit;cursor:pointer;color:inherit}
+  select{font:inherit;color:var(--ink)}
+  :focus-visible{outline:3px solid var(--marigold);outline-offset:2px;border-radius:6px}
+
+  header{max-width:1100px;margin:0 auto;padding:26px 20px 8px;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap}
+  .brand h1{font-family:var(--serif);font-weight:600;font-size:clamp(1.5rem,3.4vw,2.2rem);letter-spacing:.2px}
+  .brand h1 em{font-style:normal;color:var(--marigold)}
+  .brand p{color:var(--muted);font-size:.92rem;max-width:52ch;margin-top:4px}
+  .hbtns{margin-left:auto;display:flex;gap:8px}
+  .chip-btn{border:1px solid var(--line);background:var(--panel);border-radius:999px;
+            padding:8px 14px;font-size:.85rem;box-shadow:var(--shadow);transition:transform .15s}
+  .chip-btn:hover{transform:translateY(-1px)}
+
+  .dash{max-width:1100px;margin:14px auto 0;padding:0 20px;position:sticky;top:0;z-index:40}
+  .dash-inner{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+              box-shadow:var(--shadow);padding:14px 18px;display:grid;
+              grid-template-columns:220px 1fr;gap:8px 22px;align-items:center}
+  .meter{display:flex;flex-direction:column;align-items:center}
+  .meter svg{width:210px;height:130px;display:block}
+  .meter .big{font-family:var(--mono);font-size:1.7rem;font-weight:700;letter-spacing:-.5px;margin-top:-34px}
+  .meter .big small{font-size:.85rem;color:var(--muted);font-weight:500}
+  .meter .verdict{font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:999px;margin-top:4px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+  .stat .lbl{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+  .stat .val{font-family:var(--mono);font-size:1.05rem;font-weight:700}
+  .stat .bar{height:6px;background:var(--panel2);border-radius:99px;margin-top:5px;overflow:hidden}
+  .stat .bar i{display:block;height:100%;border-radius:99px;background:var(--sky);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .catbars{grid-column:1/-1;display:flex;height:14px;border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .catbars span{transition:width .5s cubic-bezier(.2,.8,.2,1)}
+  .catkey{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.72rem;color:var(--muted)}
+  .catkey b{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+
+  nav.tabs{max-width:1100px;margin:16px auto 0;padding:0 20px;display:flex;gap:6px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);border-bottom:none;background:var(--panel2);
+       padding:9px 18px;border-radius:12px 12px 0 0;font-size:.9rem;color:var(--muted)}
+  .tab[aria-selected="true"]{background:var(--panel);color:var(--ink);font-weight:600;box-shadow:0 -2px 0 var(--marigold) inset}
+  main{max-width:1100px;margin:0 auto 80px;padding:0 20px}
+  .pane{background:var(--panel);border:1px solid var(--line);border-radius:0 var(--r) var(--r) var(--r);
+        box-shadow:var(--shadow);padding:22px}
+  .pane[hidden]{display:none}
+
+  .cat-sec{margin-bottom:26px}
+  .cat-head{display:flex;align-items:baseline;gap:10px;border-bottom:2px solid var(--line);padding-bottom:6px;margin-bottom:14px}
+  .cat-head h2{font-family:var(--serif);font-size:1.25rem;font-weight:600}
+  .cat-head .ct{font-family:var(--mono);margin-left:auto;color:var(--muted);font-size:.9rem}
+  .choices{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:12px}
+  .choice{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px 12px 10px;
+          display:flex;flex-direction:column;gap:6px;transition:border-color .2s}
+  .choice:hover{border-color:var(--marigold)}
+  .choice label{font-size:.86rem;font-weight:600;line-height:1.3}
+  .choice select{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
+  .choice .kg{font-family:var(--mono);font-size:.76rem;color:var(--muted)}
+  .choice .kg b{color:var(--ink)}
+  .choice .tip{font-size:.74rem;color:var(--leaf);min-height:0}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .card h3{font-family:var(--serif);font-size:1.08rem;margin-bottom:10px}
+  .insight-line{padding:9px 0;border-bottom:1px dashed var(--line);font-size:.92rem}
+  .insight-line:last-child{border:none}
+  .move{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px dashed var(--line)}
+  .move:last-child{border:none}
+  .move .rank{font-family:var(--mono);font-weight:800;color:var(--marigold);font-size:1.2rem;line-height:1.2}
+  .move .sav{font-family:var(--mono);color:var(--leaf);font-weight:700;font-size:.9rem}
+  .badges{display:flex;flex-wrap:wrap;gap:8px}
+  .badge{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:.8rem;opacity:.35}
+  .badge.on{opacity:1;border-color:var(--marigold);box-shadow:var(--shadow)}
+
+  .cmp-row{display:grid;grid-template-columns:190px 1fr 74px;gap:10px;align-items:center;padding:8px 0}
+  .cmp-row .nm{font-size:.9rem}
+  .cmp-row .tr{height:16px;background:var(--panel2);border-radius:99px;overflow:hidden;border:1px solid var(--line)}
+  .cmp-row .tr i{display:block;height:100%;border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+  .cmp-row .vv{font-family:var(--mono);font-size:.85rem;text-align:right}
+  .runway{margin-top:22px;padding:16px;border:1px dashed var(--line);border-radius:12px}
+  .runway .track{position:relative;height:34px;background:linear-gradient(90deg,var(--leaf),var(--marigold),var(--verm));
+                 border-radius:9px;margin:12px 0 4px;opacity:.9}
+  .runway .flag{position:absolute;top:-8px;transform:translateX(-50%);font-size:1.1rem;transition:left .6s}
+  .runway .yrs{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+  .note{font-size:.78rem;color:var(--muted);margin-top:10px}
+
+  .play-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px}
+  .big-btn{width:100%;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:11px;
+           font-weight:600;box-shadow:var(--shadow);transition:transform .15s}
+  .big-btn:hover{transform:translateY(-2px)}
+  .big-btn.primary{background:var(--indigo);color:#fff;border-color:var(--indigo)}
+  [data-theme="dark"] .big-btn.primary{color:#12151F}
+  input[type=text]{width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;margin-bottom:8px}
+  .lb li{display:flex;justify-content:space-between;font-family:var(--mono);font-size:.9rem;padding:6px 2px;border-bottom:1px dashed var(--line);list-style:none}
+  .target-face{font-size:2.2rem;text-align:center}
+  .about p{margin-bottom:10px;font-size:.92rem;max-width:75ch}
+
+  .passport{display:none}
+  @media print{
+    body *{visibility:hidden}
+    .passport,.passport *{visibility:visible}
+    .passport{display:block;position:fixed;inset:0;background:#fff;color:#111;padding:34px;font-family:Georgia,serif}
+    .passport h1{font-size:1.6rem;border-bottom:3px double #26327A;padding-bottom:8px;margin-bottom:14px;color:#26327A}
+    .passport .row{display:flex;justify-content:space-between;border-bottom:1px dotted #999;padding:7px 0;font-size:1rem}
+    .passport .stamp{margin-top:22px;display:inline-block;border:3px solid #E89B1C;color:#E89B1C;
+                     padding:8px 16px;border-radius:8px;font-weight:bold;transform:rotate(-4deg);font-size:1.1rem}
+    .passport .fine{margin-top:26px;font-size:.75rem;color:#555}
+  }
+
+  @media(max-width:700px){
+    .dash-inner{grid-template-columns:1fr;justify-items:center;padding:10px 12px}
+    .stats{width:100%}
+    header{padding-top:18px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>My Lifestyle <em>vs</em> India's Carbon Budget</h1>
+    <p>Build your real life below, one honest choice at a time, and watch the meter. Educational estimates — the rankings are solid, the digits are approximate.</p>
+  </div>
+  <div class="hbtns">
+    <button class="chip-btn" id="themeBtn" aria-label="Toggle dark mode">🌙 Dark</button>
+    <button class="chip-btn" onclick="window.print()" aria-label="Print carbon passport">🛂 Passport</button>
+  </div>
+</header>
+
+<!-- ================= STICKY DASHBOARD ================= -->
+<div class="dash"><div class="dash-inner">
+  <div class="meter">
+    <svg viewBox="0 0 210 130" aria-hidden="true">
+      <g id="gaugeArcs"></g>
+      <line id="needle" x1="105" y1="112" x2="105" y2="30" stroke="var(--ink)" stroke-width="3.5" stroke-linecap="round"
+            style="transform-origin:105px 112px;transition:transform .6s cubic-bezier(.2,.8,.2,1)"/>
+      <circle cx="105" cy="112" r="7" fill="var(--marigold)" stroke="var(--ink)" stroke-width="2"/>
+      <text x="16" y="126" font-size="9" fill="var(--muted)" font-family="monospace">0t</text>
+      <text x="182" y="126" font-size="9" fill="var(--muted)" font-family="monospace">12t+</text>
+    </svg>
+    <div class="big"><span id="totalT">0.0</span> <small>tCO₂e / yr</small></div>
+    <div class="verdict" id="verdict">—</div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="lbl">vs India avg (~2.0 t)</div><div class="val" id="vIndia">–</div><div class="bar"><i id="bIndia"></i></div></div>
+    <div class="stat"><div class="lbl">vs World avg (~4.7 t)</div><div class="val" id="vWorld">–</div><div class="bar"><i id="bWorld"></i></div></div>
+    <div class="stat"><div class="lbl">vs Paris path (~2.5 t)</div><div class="val" id="vParis">–</div><div class="bar"><i id="bParis"></i></div></div>
+    <div class="stat"><div class="lbl">Overshoot factor</div><div class="val" id="vOver">–</div><div class="bar"><i id="bOver" style="background:var(--verm)"></i></div></div>
+    <div class="stat"><div class="lbl">Trees to absorb it*</div><div class="val" id="vTrees">–</div></div>
+    <div class="stat"><div class="lbl">If everyone lived like you*</div><div class="val" id="vEarth">–</div></div>
+  </div>
+  <div class="catbars" id="catbars" aria-hidden="true"></div>
+  <div class="catkey" id="catkey"></div>
+</div></div>
+
+<!-- ================= TABS ================= -->
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true"  data-pane="build">🏗️ Build</button>
+  <button class="tab" role="tab" aria-selected="false" data-pane="insights">💡 Insights</button>
+  <button class="tab" role="tab" aria-selected="false" data-pane="compare">⚖️ Compare</button>
+  <button class="tab" role="tab" aria-selected="false" data-pane="play">🎮 Play</button>
+  <button class="tab" role="tab" aria-selected="false" data-pane="about">📖 Assumptions</button>
+</nav>
+
+<main>
+  <section class="pane" id="pane-build" role="tabpanel"><div id="buildRoot"></div></section>
+
+  <section class="pane" id="pane-insights" role="tabpanel" hidden>
+    <div class="grid2">
+      <div class="card"><h3>🔎 What your footprint says</h3><div id="insightLines"></div></div>
+      <div class="card"><h3>🎯 Your three highest-impact moves</h3><div id="topMoves"></div>
+        <p class="note">Savings = switching that one choice to its lowest-carbon option. Your call which joys to keep — trade a whale, keep a joy.</p></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>🏅 Badges</h3><div class="badges" id="badges"></div></div>
+  </section>
+
+  <section class="pane" id="pane-compare" role="tabpanel" hidden>
+    <h3 style="font-family:var(--serif);margin-bottom:10px">Where you stand</h3>
+    <div id="cmpRoot"></div>
+    <div class="runway">
+      <b style="font-family:var(--serif)">The budget runway (a thought experiment)</b>
+      <div style="font-size:.86rem;color:var(--muted)">If all 8.1 billion people lived your lifestyle starting today, the remaining global 1.5&nbsp;°C carbon budget (~250&nbsp;GtCO₂, illustrative) would run out around <b id="runYear" style="color:var(--ink)">—</b>.</div>
+      <div class="track"><span class="flag" id="runFlag">🚩</span></div>
+      <div class="yrs"><span>2026</span><span>2040</span><span>2060</span><span>2080</span><span>2100+</span></div>
+      <p class="note">Simplified educational model: constant population, constant lifestyle, mid-estimate budget with ~50% likelihood for 1.5&nbsp;°C. Not a prediction — a way to feel the arithmetic.</p>
+    </div>
+  </section>
+
+  <section class="pane" id="pane-play" role="tabpanel" hidden>
+    <div class="play-grid">
+      <div class="card"><h3>🎲 Random life</h3>
+        <p style="font-size:.86rem;color:var(--muted);margin-bottom:10px">Deal a random urban lifestyle and diagnose it. Great as a team game: who can fix the dealt life fastest?</p>
+        <button class="big-btn primary" id="randBtn">Deal a random lifestyle</button>
+        <button class="big-btn" id="resetBtn" style="margin-top:8px">Reset to defaults</button></div>
+      <div class="card"><h3>🏔️ Challenge: reach 2.5 t</h3>
+        <div class="target-face" id="challengeFace">🙂</div>
+        <p id="challengeMsg" style="font-size:.9rem;text-align:center"></p></div>
+      <div class="card"><h3>🏆 Room leaderboard</h3>
+        <p style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Session-only — nothing is saved or sent anywhere. Names are visible to everyone looking at this screen.</p>
+        <input type="text" id="lbName" maxlength="18" placeholder="Your name / team">
+        <button class="big-btn" id="lbAdd">Post my score</button>
+        <ul class="lb" id="lbList"></ul></div>
+    </div>
+  </section>
+
+  <section class="pane about" id="pane-about" role="tabpanel" hidden>
+    <h3 style="font-family:var(--serif);margin-bottom:10px">How this calculator thinks</h3>
+    <p><b>What it is:</b> a teaching model built for a workshop. Every factor is a static, commented number in this file's source (open it — it's readable), assembled from IPCC, Our World in Data, Global Carbon Project, IEA, UNEP, CEA, BEE, MNRE, FAO and peer-reviewed lifecycle studies. Figures are rounded and carry real uncertainty (often ±30–50%).</p>
+    <p><b>What to trust:</b> the <i>ordering</i> of impacts and the <i>ratios</i> between them. What not to over-trust: the second decimal.</p>
+    <p><b>Key assumptions:</b> household items are shared across ~3.5 people · India grid at 0.71&nbsp;kg CO₂/kWh (CEA; falls yearly) · flights include a partial non-CO₂ uplift · "Earths" = your tonnes ÷ 2.5&nbsp;t Paris-track share (a communication device) · trees at ~22&nbsp;kg CO₂/yr per mature tree — real trees take decades, can die, and are not a licence.</p>
+    <p><b>Privacy:</b> the page runs entirely on your device, offline. No accounts, no tracking, nothing leaves this file.</p>
+    <p><b>Extend it:</b> ideas queued for v2 — state-wise grid factors, household-size input, monsoon/summer seasonality, per-city transport presets, live dataset refresh. The FACTORS block is deliberately easy to edit.</p>
+  </section>
+</main>
+
+<!-- ================= PRINTABLE PASSPORT ================= -->
+<div class="passport" id="passport">
+  <h1>🛂 Carbon Passport — My Lifestyle vs India's Carbon Budget</h1>
+  <div class="row"><span>Annual footprint</span><b id="ppTotal">—</b></div>
+  <div class="row"><span>Biggest category</span><b id="ppCat">—</b></div>
+  <div class="row"><span>vs India average (~2.0 t)</span><b id="ppIndia">—</b></div>
+  <div class="row"><span>vs Paris-compatible (~2.5 t)</span><b id="ppParis">—</b></div>
+  <div class="row"><span>#1 highest-impact move</span><b id="ppMove">—</b></div>
+  <div class="row"><span>Badges earned</span><b id="ppBadges">—</b></div>
+  <div class="stamp" id="ppStamp">PROGRESS &gt; PERFECTION</div>
+  <p class="fine">Educational estimate generated offline by a single-file workshop tool. Factors: IPCC · OWID · IEA · UNEP · CEA · BEE (see workshop references). Rerun me in 90 days.</p>
+</div>
+
+<script>
+"use strict";
+/* ============================================================================
+   FACTORS & CHOICES
+   kg = estimated annual kg CO2e PER PERSON for that option.
+   Household-level items are pre-divided by an assumed 3.5-person household.
+   Source tags: [OWID]=Our World in Data/Poore&Nemecek, [CEA]=grid 0.71 kg/kWh,
+   [BEE]=appliance norms, [ICAO]=flight distance factors, [PER]=manufacturer
+   product environmental reports, [EST]=assembled estimate (see references doc).
+============================================================================ */
+const CATS = [
+  {id:"T", name:"Transport",        color:"#4C7FB8", icon:"\u{1F687}"},
+  {id:"H", name:"Home & Energy",    color:"#E89B1C", icon:"\u{1F3E0}"},
+  {id:"F", name:"Food",             color:"#2E7D4F", icon:"\u{1F35B}"},
+  {id:"S", name:"Shopping & Stuff", color:"#8B5CB8", icon:"\u{1F6CD}\uFE0F"},
+  {id:"D", name:"Digital",          color:"#3AA6A6", icon:"\u{1F4F1}"},
+  {id:"L", name:"Lifestyle",        color:"#C94F3D", icon:"\u{1F389}"},
+  {id:"W", name:"Waste & Water",    color:"#7A8450", icon:"\u267B\uFE0F"},
+];
+/* Each choice: id, cat, label, opts:[ [optionLabel, kg, moneyTip?] ], def:index */
+const CHOICES = [
+/* ---------------- TRANSPORT [ICAO/CEA/EST] ---------------- */
+{id:"commute",cat:"T",label:"Daily commute (main mode)",def:5,opts:[
+ ["Walk / cycle / WFH",0,"\u20B90 fuel. Free cardio."],["EV scooter (~20 km/day)",90,"~\u20B925k/yr cheaper than petrol"],
+ ["Metro (~20 km/day)",100],["Petrol scooter",350],["City bus",300],["Petrol car, solo (~20 km/day)",1000],
+ ["Carpool / shared cab",500],["EV car (grid-charged)",550],["Diesel SUV, solo",1600]]},
+{id:"cabs",cat:"T",label:"Cab / auto rides",def:1,opts:[
+ ["Rarely",20],["2\u20133 per week",150],["Almost daily",450]]},
+{id:"domflights",cat:"T",label:"Domestic flights (round trips/yr)",def:1,opts:[
+ ["None",0],["1",240],["2\u20133",600],["4\u20136",1200],["Almost monthly",3000]]},
+{id:"intshort",cat:"T",label:"Short international trips (Gulf/SE Asia, RT/yr)",def:0,opts:[
+ ["None",0],["1",1100],["2",2200]]},
+{id:"longhaul",cat:"T",label:"Long-haul flights (Europe/US, RT/yr)",def:0,opts:[
+ ["None",0],["1 (economy)",3000],["1 (business)",7000],["2+ (economy)",6000]]},
+{id:"trains",cat:"T",label:"Long-distance train travel",def:1,opts:[
+ ["Rarely",5],["Few trips a year",30],["Frequent",70]]},
+{id:"roadtrips",cat:"T",label:"Weekend drives / road trips",def:1,opts:[
+ ["Rarely",0],["Monthly",150],["Most weekends",600]]},
+{id:"carown",cat:"T",label:"Car ownership (embodied, amortized)",def:1,opts:[
+ ["No car",0],["One car (kept 10+ yrs)",300,"Longevity halves the embodied hit"],["One car, upgraded every 5 yrs",600],["Two cars",800]]},
+/* ---------------- HOME & ENERGY [CEA/BEE] ---------------- */
+{id:"homesize",cat:"H",label:"Home size (base electricity, your share)",def:1,opts:[
+ ["1BHK / shared flat",280],["2BHK",430],["3BHK",640],["Large house / villa",1000]]},
+{id:"achours",cat:"H",label:"AC use in summer (your share)",def:2,opts:[
+ ["No AC / fans only",0,"Fans feel ~2\u20133 \u00B0C cooler at ~1/20th the power"],["~2 h/day",160],["~4 h/day",320],["~8 h/day",640],["Day & night",1100]]},
+{id:"acstar",cat:"H",label:"AC efficiency & setpoint",def:1,opts:[
+ ["5-star inverter @ 24\u201326 \u00B0C",-150,"\u20B98\u201315k/yr off the bill"],["Standard / mixed",0],["Old unit @ 18\u201320 \u00B0C",250]]},
+{id:"geyser",cat:"H",label:"Water heating",def:1,opts:[
+ ["None / solar heater",0],["Electric geyser, winters",100],["Electric geyser, year-round",260]]},
+{id:"cookfuel",cat:"H",label:"Cooking fuel (your share)",def:0,opts:[
+ ["LPG cylinders",150],["Piped gas (PNG)",130],["Induction on grid power",180],["Induction + rooftop solar",25]]},
+{id:"solar",cat:"H",label:"Rooftop solar",def:0,opts:[
+ ["None",0,"\u20B978k central subsidy exists (PM Surya Ghar)"],["Partial (society common areas)",-350],["Covers most of home use",-900,"Payback often 4\u20136 yrs"]]},
+{id:"fridge",cat:"H",label:"Fridge & big appliances",def:1,opts:[
+ ["New 4\u20135 star",100],["Average mix",180],["10+ yr old units",300,"An old fridge can cost \u20B94\u20136k/yr extra"]]},
+{id:"lighting",cat:"H",label:"Lighting",def:0,opts:[
+ ["All LED",10],["Mixed",40],["Mostly old CFL/tube",80]]},
+{id:"laundry",cat:"H",label:"Laundry habits",def:0,opts:[
+ ["Cold wash, line dry",15],["Warm wash",45],["Dryer regularly",130]]},
+{id:"greenpower",cat:"H",label:"Green power tariff (where DISCOM offers)",def:0,opts:[
+ ["No / not available",0],["Yes, opted in",-250]]},
+{id:"renovation",cat:"H",label:"Home renovation (cement/steel, amortized)",def:0,opts:[
+ ["None recent",0],["Cosmetic redo in last 5 yrs",120],["Major civil work in last 5 yrs",450]]},
+{id:"purifierAC",cat:"H",label:"Air purifier",def:0,opts:[
+ ["None",0],["Winter months",40],["Year-round",100]]},
+/* ---------------- FOOD [OWID/UNEP/EST] ---------------- */
+{id:"diet",cat:"F",label:"Diet pattern",def:1,opts:[
+ ["Vegan",600],["Vegetarian (typical dairy)",900],["Eggetarian",1000],
+ ["Chicken/fish 1\u20132\u00D7/week",1200],["Non-veg most days",1600],["Red meat regularly",2400]]},
+{id:"dairy",cat:"F",label:"Dairy intensity (on top of diet)",def:1,opts:[
+ ["Light (occasional)",-100],["Typical (daily milk/curd)",0],["Heavy (paneer/ghee/cheese daily)",260]]},
+{id:"grains",cat:"F",label:"Staple grain mix",def:1,opts:[
+ ["Mostly millets / wheat",0,"Millets: diabetes-friendly, water-light"],["Mixed rice + others",60],["Mostly rice",140]]},
+{id:"delivery",cat:"F",label:"Food delivery",def:1,opts:[
+ ["Rarely",20],["Weekly",80],["3\u20134\u00D7 a week",250],["Almost daily",500,"Often \u20B940\u201380k/yr of spending too"]]},
+{id:"eatout",cat:"F",label:"Eating out",def:1,opts:[
+ ["Monthly-ish",30],["Weekly",120],["Several times a week",300]]},
+{id:"foodwaste",cat:"F",label:"Food wasted at home",def:1,opts:[
+ ["Almost none",20,"India avg ~68 kg/person/yr wasted"],["Some (typical)",100],["Quite a lot",250]]},
+{id:"coffee",cat:"F",label:"Coffee / caf\u00E9 habit",def:1,opts:[
+ ["None / black at home",10],["Daily homemade with milk",60],["Daily caf\u00E9 milk drinks",170]]},
+{id:"beverages",cat:"F",label:"Packaged / sugary drinks",def:0,opts:[
+ ["Rare",10],["Weekly",40],["Daily",150]]},
+{id:"imported",cat:"F",label:"Imported & exotic foods",def:0,opts:[
+ ["Rarely",10],["Sometimes",50],["Often (berries, cheeses, air-freighted)",150]]},
+/* ---------------- SHOPPING & STUFF [PER/EMF] ---------------- */
+{id:"phone",cat:"S",label:"New phone every\u2026",def:1,opts:[
+ ["4\u20135 years (battery swap)",15,"Saves \u20B930\u201360k vs yearly upgrades"],["3 years",25],["2 years",35],["Every year, flagship",70]]},
+{id:"laptop",cat:"S",label:"Laptop replaced every\u2026",def:1,opts:[
+ ["6+ years",40],["4 years",65],["2 years",130]]},
+{id:"tv",cat:"S",label:"Television",def:1,opts:[
+ ["None",0],["Kept 8+ years",40],["Big screen, upgraded ~4 yrs",120]]},
+{id:"clothes",cat:"S",label:"Clothing purchases per year",def:1,opts:[
+ ["< 10 items, quality",150,"Cost-per-wear beats price-per-item"],["10\u201325 items",400],["25\u201350 items",800],["50+ fast fashion",1400]]},
+{id:"shoes",cat:"S",label:"Footwear per year",def:1,opts:[
+ ["1\u20132 pairs",40],["3\u20135 pairs",120],["6+ pairs",250]]},
+{id:"secondhand",cat:"S",label:"Repair & second-hand habit",def:1,opts:[
+ ["Often (tailor/mochi/refurb first)",-180,"India's repair economy is a superpower"],["Sometimes",-50],["Never \u2014 always buy new",0]]},
+{id:"onlineshop",cat:"S",label:"Online shopping parcels",def:1,opts:[
+ ["Few a month",30],["Weekly",80],["Several a week + returns",200]]},
+{id:"furniture",cat:"S",label:"Furniture & d\u00E9cor",def:0,opts:[
+ ["Buy rarely, keep long",50],["Refresh every few years",160],["Redecorate often",320]]},
+{id:"gadgets",cat:"S",label:"Gadgets, hobby gear, jewellery",def:1,opts:[
+ ["Minimal",20],["Moderate",100],["Frequent acquirer",300]]},
+{id:"ewaste",cat:"S",label:"Old electronics end up\u2026",def:1,opts:[
+ ["Sold / formal e-waste recycler",0],["In a drawer somewhere",15],["In the regular bin",40]]},
+/* ---------------- DIGITAL [IEA] ---------------- */
+{id:"stream",cat:"D",label:"Streaming (video/music) per day",def:1,opts:[
+ ["< 1 hour",20],["~2 hours",45],["~4 hours",90],["6+ hours",140]]},
+{id:"gaming",cat:"D",label:"Gaming",def:1,opts:[
+ ["None",0],["Casual mobile",15],["Console / gaming PC, heavy",100]]},
+{id:"cloud",cat:"D",label:"Cloud storage & backups",def:0,opts:[
+ ["Light",5],["Heavy hoarder (multi-TB)",20]]},
+{id:"smartdev",cat:"D",label:"Always-on smart devices",def:0,opts:[
+ ["None / a router",5],["A few (speaker, cam)",25],["Many, whole-home",60]]},
+{id:"aiuse",cat:"D",label:"Heavy AI / compute use",def:0,opts:[
+ ["Typical",5],["Power user",30,"Small today; a trend to watch"]]},
+/* ---------------- LIFESTYLE [EST] ---------------- */
+{id:"holidaystyle",cat:"L",label:"Holiday style (stay & activities; flights counted above)",def:1,opts:[
+ ["Homestays / budget",50],["Mid-range hotels",150],["Luxury resorts",400]]},
+{id:"weddings",cat:"L",label:"Weddings this year",def:1,opts:[
+ ["A couple, local",50],["Full season, some travel",150],["Hosting / helping host a big one",800]]},
+{id:"festivals",cat:"L",label:"Festival style",def:1,opts:[
+ ["Mindful (community idol, no crackers)",20],["Typical",60],["Lavish (crackers, heavy d\u00E9cor)",200]]},
+{id:"pets",cat:"L",label:"Pets",def:0,opts:[
+ ["None",0],["Cat",150],["Small dog",300],["Large dog",600]]},
+{id:"gym",cat:"L",label:"Fitness routine",def:1,opts:[
+ ["Home / park",5],["Standard gym",40],["Premium AC gym + pool",120]]},
+{id:"mall",cat:"L",label:"Mall & multiplex outings",def:1,opts:[
+ ["Rare",10],["Monthly",40],["Most weekends",120]]},
+{id:"staff",cat:"L",label:"Household help commute (your share)",def:1,opts:[
+ ["N/A",0],["Lives nearby / walks",10],["Commutes far daily",60]]},
+{id:"alcohol",cat:"L",label:"Alcohol",def:1,opts:[
+ ["None",0],["Social",40],["Regular",120]]},
+/* ---------------- WASTE & WATER [CPCB/EST] ---------------- */
+{id:"compost",cat:"W",label:"Wet-waste composting",def:2,opts:[
+ ["Home compost (khamba etc.)",-60,"Free compost; landfill methane avoided"],["Society / community composting",-40],["No \u2014 mixed waste",40]]},
+{id:"segregate",cat:"W",label:"Waste segregation",def:1,opts:[
+ ["Strict multi-stream",0],["Partial",30],["None",60]]},
+{id:"bottledwater",cat:"W",label:"Packaged drinking water",def:1,opts:[
+ ["Never (refill/filter)",0],["Travel only",15],["Regularly",80]]},
+{id:"ro",cat:"W",label:"Water purifier",def:1,opts:[
+ ["None / gravity filter",0],["RO unit",25]]},
+{id:"rainwater",cat:"W",label:"Rainwater harvesting at home/society",def:1,opts:[
+ ["Yes",-15,"Mostly a water win \u2014 counted lightly"],["No",10]]},
+{id:"garden",cat:"W",label:"Balcony / terrace garden",def:1,opts:[
+ ["Thriving jungle",-10],["A few pots",-5],["None",0]]},
+{id:"plasticuse",cat:"W",label:"Single-use plastics (the minnow, included for honesty)",def:1,opts:[
+ ["Avoid diligently",2],["Typical",8],["Heavy",20]]},
+];
+
+/* ---------------- Benchmarks & model constants ---------------- */
+const INDIA_AVG=2.0, WORLD_AVG=4.7, PARIS=2.5, US_AVG=14.5, AFFLUENT=7.0;
+const TREE_KG=22;                              // mature-tree annual absorption heuristic
+const BUDGET_GT=250, POP_B=8.1, YEAR0=2026;    // illustrative 1.5C budget model
+
+/* ---------------- State ---------------- */
+const state={}; CHOICES.forEach(c=>state[c.id]=c.def);
+const leaderboard=[];                          // session-only, in memory
+
+/* ---------------- Build UI ---------------- */
+const buildRoot=document.getElementById("buildRoot");
+CATS.forEach(cat=>{
+  const sec=document.createElement("div"); sec.className="cat-sec";
+  sec.innerHTML='<div class="cat-head"><h2>'+cat.icon+' '+cat.name+'</h2><span class="ct" id="ct-'+cat.id+'"></span></div>';
+  const grid=document.createElement("div"); grid.className="choices";
+  CHOICES.filter(c=>c.cat===cat.id).forEach(c=>{
+    const card=document.createElement("div"); card.className="choice";
+    const sel=document.createElement("select"); sel.id="sel-"+c.id; sel.setAttribute("aria-label",c.label);
+    c.opts.forEach((o,i)=>{const op=document.createElement("option");op.value=i;op.textContent=o[0];sel.appendChild(op);});
+    sel.value=c.def;
+    sel.addEventListener("change",()=>{state[c.id]=+sel.value; render();});
+    const lab=document.createElement("label"); lab.textContent=c.label; lab.htmlFor=sel.id;
+    const kg=document.createElement("div"); kg.className="kg"; kg.id="kg-"+c.id;
+    const tip=document.createElement("div"); tip.className="tip"; tip.id="tip-"+c.id;
+    card.append(lab,sel,kg,tip); grid.appendChild(card);
+  });
+  sec.appendChild(grid); buildRoot.appendChild(sec);
+});
+
+/* ---------------- Gauge arcs (0-12 t semicircle) ---------------- */
+(function drawArcs(){
+  const g=document.getElementById("gaugeArcs");
+  const zones=[[0,PARIS,"var(--leaf)"],[PARIS,WORLD_AVG,"var(--marigold)"],[WORLD_AVG,12,"var(--verm)"]];
+  const R=86,cx=105,cy=112;
+  const pt=a=>[cx+R*Math.cos(Math.PI-(a/12)*Math.PI),cy-R*Math.sin(Math.PI-(a/12)*Math.PI)];
+  zones.forEach(z=>{
+    const a=z[0],b=z[1],col=z[2],p1=pt(a),p2=pt(b);
+    const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+    p.setAttribute("d","M "+p1[0]+" "+p1[1]+" A "+R+" "+R+" 0 0 1 "+p2[0]+" "+p2[1]);
+    p.setAttribute("stroke",col);p.setAttribute("stroke-width","14");
+    p.setAttribute("fill","none");p.setAttribute("stroke-linecap","butt");p.setAttribute("opacity",".9");
+    g.appendChild(p);
+  });
+})();
+
+/* ---------------- Core calculation & render ---------------- */
+const fmt=n=>n.toFixed(1);
+function totals(){
+  const cat={}; CATS.forEach(c=>cat[c.id]=0); let tot=0;
+  CHOICES.forEach(c=>{const kg=c.opts[state[c.id]][1]; cat[c.cat]+=kg; tot+=kg;});
+  return {tot:Math.max(tot,50)/1000, cat}; // floor at 0.05 t: nobody is truly zero
+}
+function topSavings(){
+  return CHOICES.map(c=>{
+    const cur=c.opts[state[c.id]][1], min=Math.min.apply(null,c.opts.map(o=>o[1]));
+    const best=c.opts.find(o=>o[1]===min);
+    return {label:c.label, save:cur-min, to:best[0], tip:best[2]||""};
+  }).filter(m=>m.save>40).sort((a,b)=>b.save-a.save);
+}
+function render(){
+  const r=totals(), tot=r.tot, cat=r.cat;
+  document.getElementById("totalT").textContent=fmt(tot);
+  const ang=Math.min(tot/12,1)*180-90;
+  document.getElementById("needle").style.transform="rotate("+ang+"deg)";
+  const v=document.getElementById("verdict");
+  if(tot<=PARIS){v.textContent="Paris-compatible zone";v.style.background="var(--leaf)";v.style.color="#fff";}
+  else if(tot<=WORLD_AVG){v.textContent="Below world average";v.style.background="var(--marigold)";v.style.color="#231a05";}
+  else{v.textContent="Above world average";v.style.background="var(--verm)";v.style.color="#fff";}
+  const set=(id,txt)=>document.getElementById(id).textContent=txt;
+  const bar=(id,pct,col)=>{const e=document.getElementById(id);e.style.width=Math.min(pct,100)+"%";if(col)e.style.background=col;};
+  set("vIndia",fmt(tot/INDIA_AVG)+"\u00D7"); bar("bIndia",tot/INDIA_AVG*50);
+  set("vWorld",fmt(tot/WORLD_AVG)+"\u00D7"); bar("bWorld",tot/WORLD_AVG*50);
+  set("vParis",fmt(tot/PARIS)+"\u00D7");     bar("bParis",tot/PARIS*50, tot<=PARIS?"var(--leaf)":"var(--marigold)");
+  const over=Math.max(tot/PARIS,0); set("vOver",over<=1?"On budget \u{1F389}":fmt(over)+"\u00D7 over"); bar("bOver",(over-1)*40);
+  set("vTrees",Math.round(tot*1000/TREE_KG).toLocaleString("en-IN")+" \u{1F333}");
+  set("vEarth",fmt(Math.max(tot/PARIS,0.2))+" Earths");
+  const cb=document.getElementById("catbars"), ck=document.getElementById("catkey");
+  cb.innerHTML="";ck.innerHTML="";
+  const totKg=Math.max(tot*1000,1);
+  CATS.forEach(c=>{
+    const kg=Math.max(cat[c.id],0), pct=kg/totKg*100;
+    const s=document.createElement("span");s.style.width=pct+"%";s.style.background=c.color;s.title=c.name+": "+(kg/1000).toFixed(2)+" t";
+    cb.appendChild(s);
+    ck.innerHTML+='<span><b style="background:'+c.color+'"></b>'+c.name+' '+(kg/1000).toFixed(1)+'t</span>';
+    const ct=document.getElementById("ct-"+c.id); if(ct)ct.textContent=(kg/1000).toFixed(2)+" t";
+  });
+  CHOICES.forEach(c=>{
+    const o=c.opts[state[c.id]];
+    document.getElementById("kg-"+c.id).innerHTML="<b>"+(o[1]>=0?"+":"")+o[1]+" kg</b>/yr";
+    document.getElementById("tip-"+c.id).textContent=o[2]||"";
+  });
+  renderInsights(tot,cat); renderCompare(tot); renderChallenge(tot); renderPassport(tot,cat);
+}
+
+/* ---------------- Insights ---------------- */
+function renderInsights(tot,cat){
+  const lines=[]; const totKg=tot*1000;
+  const sorted=CATS.slice().sort((a,b)=>cat[b.id]-cat[a.id]);
+  const big=sorted[0];
+  lines.push("<b>"+big.icon+" "+big.name+"</b> is your biggest category \u2014 <b>"+Math.round(cat[big.id]/totKg*100)+"%</b> of your footprint.");
+  if(cat.T>totKg*0.4) lines.push("\u2708\uFE0F Transport dominates. One flight decision here outweighs everything on the Waste card combined.");
+  if(state.phone>=2) lines.push("\u{1F4F1} Keeping your phone one extra year saves ~"+(CHOICES.find(c=>c.id==="phone").opts[state.phone][1]-15)+" kg/yr \u2014 more than a lifetime of refusing straws.");
+  if(state.acstar===2) lines.push("\u2744\uFE0F An efficient AC at 24 \u00B0C could cut ~400 kg/yr <b>and roughly \u20B98\u201315k</b> off your bills.");
+  if(state.foodwaste===2) lines.push("\u{1F35A} Food waste is your rare free win: high impact, zero sacrifice, saves \u20B915\u201325k/yr for a family.");
+  if(state.solar>0) lines.push("\u2600\uFE0F Your solar choice is doing heavy lifting \u2014 it also advertises itself to the whole street (solar spreads house-to-house).");
+  if(tot<AFFLUENT) lines.push("\u{1F4CA} You're below the typical urban affluent Indian range (~6\u201310 t). Headroom used well.");
+  if(tot<=PARIS) lines.push("\u{1F3AF} You're living inside the 2030 Paris-compatible envelope. You're the case study now.");
+  document.getElementById("insightLines").innerHTML=lines.map(l=>'<div class="insight-line">'+l+'</div>').join("");
+  const moves=topSavings().slice(0,3);
+  document.getElementById("topMoves").innerHTML=moves.length?moves.map((m,i)=>
+    '<div class="move"><div class="rank">'+(i+1)+'</div><div><b>'+m.label+'</b> \u2192 <i>'+m.to+'</i><br>'+
+    '<span class="sav">saves ~'+(m.save/1000).toFixed(2)+' t/yr</span> '+(m.tip?'<span style="font-size:.78rem;color:var(--muted)"> \u00B7 '+m.tip+'</span>':'')+'</div></div>').join("")
+    :'<div class="insight-line">You\'ve already picked the lowest-carbon option nearly everywhere. Take a bow \u2014 then teach someone.</div>';
+  const B=[["\u{1F3AF} Paris Pathfinder",tot<=PARIS],["\u{1F30F} Below World Avg",tot<=WORLD_AVG],
+    ["\u{1F687} Metro Yodha",[0,1,2,4].indexOf(state.commute)>=0],["\u2708\uFE0F Grounded Explorer",state.longhaul===0&&state.domflights<=1],
+    ["\u{1F527} Repair Rockstar",state.secondhand===0],["\u{1F331} Compost Captain",state.compost<2],
+    ["\u2600\uFE0F Sun Harvester",state.solar>0],["\u{1F4F1} Long-Life Devices",state.phone===0&&state.laptop===0],
+    ["\u{1F957} Waste-Not Cook",state.foodwaste===0],["\u2744\uFE0F Cool Head @24\u00B0",state.acstar===0]];
+  document.getElementById("badges").innerHTML=B.map(b=>'<span class="badge '+(b[1]?"on":"")+'">'+b[0]+'</span>').join("");
+  window._badges=B.filter(b=>b[1]).map(b=>b[0]);
+  window._topMove=moves[0]?(moves[0].label+" \u2192 "+moves[0].to):"Keep being the benchmark";
+  window._bigCat=big.icon+" "+big.name;
+}
+
+/* ---------------- Compare ---------------- */
+function renderCompare(tot){
+  const rows=[["You",tot,"var(--marigold)"],["Paris-compatible 2030",PARIS,"var(--leaf)"],
+    ["India average",INDIA_AVG,"var(--sky)"],["World average",WORLD_AVG,"var(--sky)"],
+    ["Urban affluent India (typ.)",AFFLUENT,"var(--sky)"],["United States average",US_AVG,"var(--verm)"]];
+  const max=Math.max(US_AVG,tot)*1.05;
+  document.getElementById("cmpRoot").innerHTML=rows.map(r=>
+    '<div class="cmp-row"><div class="nm">'+r[0]+'</div><div class="tr"><i style="width:'+(r[1]/max*100)+'%;background:'+r[2]+'"></i></div>'+
+    '<div class="vv">'+fmt(r[1])+' t</div></div>').join("");
+  const years=BUDGET_GT/(POP_B*tot);           // Gt / (billion people x t/person) = Gt / (Gt/yr) = years
+  const yr=Math.min(YEAR0+years,2126);
+  document.getElementById("runYear").textContent=yr>=2126?"beyond 2126":Math.round(yr);
+  const pct=Math.min(Math.max((yr-YEAR0)/100,0),1)*100;
+  document.getElementById("runFlag").style.left=pct+"%";
+}
+
+/* ---------------- Play ---------------- */
+function renderChallenge(tot){
+  const f=document.getElementById("challengeFace"),m=document.getElementById("challengeMsg");
+  if(tot<=PARIS){f.textContent="\u{1F3C6}";m.innerHTML="<b>"+fmt(tot)+" t \u2014 challenge complete!</b> Post your score and defend your title.";}
+  else{f.textContent=tot<=WORLD_AVG?"\u{1F603}":"\u{1F9D7}";m.innerHTML="<b>"+fmt(tot)+" t.</b> "+(tot-PARIS).toFixed(1)+" t to shed. Check your Top 3 moves in Insights.";}
+}
+document.getElementById("randBtn").addEventListener("click",()=>{
+  CHOICES.forEach(c=>{state[c.id]=Math.floor(Math.random()*c.opts.length);
+    document.getElementById("sel-"+c.id).value=state[c.id];});
+  render();
+});
+document.getElementById("resetBtn").addEventListener("click",()=>{
+  CHOICES.forEach(c=>{state[c.id]=c.def;document.getElementById("sel-"+c.id).value=c.def;});
+  render();
+});
+document.getElementById("lbAdd").addEventListener("click",()=>{
+  const n=document.getElementById("lbName").value.trim()||"Anonymous";
+  leaderboard.push({n:n,t:totals().tot});
+  leaderboard.sort((a,b)=>a.t-b.t);
+  document.getElementById("lbList").innerHTML=leaderboard.slice(0,10).map((e,i)=>
+    '<li><span>'+(["\u{1F947}","\u{1F948}","\u{1F949}"][i]||(i+1)+".")+' '+e.n+'</span><b>'+fmt(e.t)+' t</b></li>').join("");
+  document.getElementById("lbName").value="";
+});
+
+/* ---------------- Passport ---------------- */
+function renderPassport(tot,cat){
+  document.getElementById("ppTotal").textContent=fmt(tot)+" tCO\u2082e";
+  document.getElementById("ppCat").textContent=window._bigCat||"\u2014";
+  document.getElementById("ppIndia").textContent=fmt(tot/INDIA_AVG)+"\u00D7";
+  document.getElementById("ppParis").textContent=fmt(tot/PARIS)+"\u00D7";
+  document.getElementById("ppMove").textContent=window._topMove||"\u2014";
+  document.getElementById("ppBadges").textContent=(window._badges||[]).join("  ")||"None yet \u2014 rerun me in 90 days";
+  document.getElementById("ppStamp").textContent=tot<=PARIS?"PARIS-COMPATIBLE \u2714":"PROGRESS > PERFECTION";
+}
+
+/* ---------------- Tabs & theme ---------------- */
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{
+  document.querySelectorAll(".tab").forEach(x=>x.setAttribute("aria-selected","false"));
+  t.setAttribute("aria-selected","true");
+  document.querySelectorAll(".pane").forEach(p=>p.hidden=true);
+  document.getElementById("pane-"+t.dataset.pane).hidden=false;
+}));
+document.getElementById("themeBtn").addEventListener("click",()=>{
+  const b=document.body, dark=b.getAttribute("data-theme")==="dark";
+  b.setAttribute("data-theme",dark?"light":"dark");
+  document.getElementById("themeBtn").textContent=dark?"\u{1F319} Dark":"\u2600\uFE0F Light";
+});
+
+/* ---------------- Boot ---------------- */
+render();
+
+</script>
+</body>
+</html>
